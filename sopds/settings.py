@@ -14,7 +14,7 @@ import os
 import sys
 from collections import OrderedDict
 
-from django.utils.translation import ugettext_lazy as _
+from django.utils.translation import gettext_lazy as _
 
 # Build paths inside the project like this: os.path.join(BASE_DIR, ...)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -36,6 +36,12 @@ DEBUG = True
 
 ALLOWED_HOSTS = ['*']
 
+DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
+
+# Behind a reverse proxy with HTTPS, Django (>= 4.0) rejects logins (CSRF check) unless the
+# public address is listed here, e.g. CSRF_TRUSTED_ORIGINS="https://sopds.example.org"
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
+
 # Application definition
 INSTALLED_APPS = [
     'django.contrib.auth',
@@ -46,7 +52,6 @@ INSTALLED_APPS = [
     'sopds_web_backend',
     'django.contrib.admin',
     'django.contrib.staticfiles',
-    'constance.backends.database',
     'constance',
 ]
 
@@ -119,7 +124,7 @@ WSGI_APPLICATION = 'sopds.wsgi.application'
 
 DATABASES = {
     'default': {
-    'ENGINE': 'django.db.backends.postgresql_psycopg2',
+    'ENGINE': 'django.db.backends.postgresql',
     'NAME': os.environ["DB_NAME"],
     'USER': os.environ["DB_USER"],
     'PASSWORD': os.environ["DB_PASS"],
@@ -157,7 +162,6 @@ LOCALE_PATHS = (
 
 TIME_ZONE = os.environ["TIME_ZONE"]
 USE_I18N = True
-USE_L10N = True
 USE_TZ = True
 
 CACHE_BACKEND = "locmem://"
@@ -171,6 +175,8 @@ STATIC_URL = '/static/'
 STATICFILES_DIRS = [
     os.path.join(BASE_DIR, "static"),
 ]
+# Target of 'manage.py collectstatic' (Django admin files); served by nginx in the Docker image
+STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 
 CONSTANCE_BACKEND = 'constance.backends.database.DatabaseBackend'
 

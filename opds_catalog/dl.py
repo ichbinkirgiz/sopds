@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+from functools import wraps
 
 import os
 import codecs
@@ -325,7 +326,15 @@ def ViewHtml(request, book_id):
             os.unlink(html_file.name)
 
 # Новая версия (0.42) процедуры извлечения обложек из файлов книг fb2, epub, mobi
-@cache_page(config.SOPDS_CACHE_TIME)
+def config_cache_page(view):
+    """Like cache_page, but reads SOPDS_CACHE_TIME per request and not at import time."""
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        return cache_page(config.SOPDS_CACHE_TIME)(view)(request, *args, **kwargs)
+    return wrapper
+
+
+@config_cache_page
 def Cover(request, book_id, thumbnail=False):
     """ Загрузка обложки """
     book = Book.objects.get(id=book_id)

@@ -13,9 +13,10 @@ from django.core.management.base import BaseCommand
 from django.conf import settings as main_settings
 from django.utils.html import strip_tags
 from django.db.models import Q, Count, Max
-from django.db import transaction, connection, connections
+from django.db import close_old_connections
+from asgiref.sync import sync_to_async, async_to_sync
 from django.contrib.auth.models import User
-from django.utils.translation import ugettext as _
+from django.utils.translation import gettext as _
 from django.utils import translation
 
 from django.contrib.postgres.aggregates import StringAgg
@@ -25,29 +26,36 @@ from opds_catalog import settings, dl
 from opds_catalog.opds_paginator import Paginator as OPDS_Paginator
 from sopds_web_backend.settings import HALF_PAGES_LINKS
 from constance import config
-from telegram.ext import Updater, CommandHandler, MessageHandler, Filters, CallbackQueryHandler, CallbackContext
+from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, CallbackQueryHandler, ContextTypes, filters
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.error import InvalidToken, BadRequest
 
 query_delimiter = "####"
 
+def send(method, **kwargs):
+    """Calls an async Telegram API method from a synchronous handler."""
+    return async_to_sync(method)(**kwargs)
+
+def run_in_thread(func):
+    """Runs a synchronous handler (Django ORM) outside of the event loop."""
+    async def handler(update, context):
+        await sync_to_async(func)(update, context)
+
+    return handler
+
 def cmdtrans(func):
-    def wrapper(self, update: Update, context: CallbackContext):
-        translation.activate(config.SOPDS_LANGUAGE)
-        result =  func(self, update, context)
-        translation.deactivate()
-        return result
+    def wrapper(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        close_old_connections()
+        with translation.override(config.SOPDS_LANGUAGE):
+            return func(self, update, context)
 
     return wrapper
 
 
 def check_auth_decorator(func):
-    def wrapper(self, update: Update, context: CallbackContext):
+    def wrapper(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         if not config.SOPDS_TELEBOT_AUTH:
             return func(self, update, context)
-
-        if connection.connection and not connection.is_usable():
-            del(connections._connections.default)
 
         query = update.message if update.message else update.callback_query.message
         username = update.message.from_user.username if update.message else update.callback_query.from_user.username
@@ -56,7 +64,7 @@ def check_auth_decorator(func):
         if users and users[0].is_active:
             return func(self, update, context)
 
-        context.bot.sendMessage(chat_id=query.chat_id,
+        send(context.bot.send_message, chat_id=query.chat_id,
                         text=_("Hello %s!\nUnfortunately you do not have access to information. Please contact the bot administrator.") % username)
         self.logger.info(_("Denied access for user: %s") % username)
 
@@ -120,15 +128,13 @@ class Command(BaseCommand):
 
     @cmdtrans
     @check_auth_decorator
-    def startCommand(self, update: Update, context: CallbackContext):
-        context.bot.sendMessage(chat_id=update.message.chat_id, text=_("%(subtitle)s\nHello %(username)s! To search for a book, enter part of her title or author:")%
+    def startCommand(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        send(context.bot.send_message, chat_id=update.message.chat_id, text=_("%(subtitle)s\nHello %(username)s! To search for a book, enter part of her title or author:")%
                                                              {'subtitle':settings.SUBTITLE,'username':update.message.from_user.username})
         self.logger.info("Start talking with user: %s"%update.message.from_user)
         return None
 
     def bookFilter(self, query):
-        if connection.connection and not connection.is_usable():
-            del(connections._connections.default)
         if query in self.query_cache:
             self.query_cache.move_to_end(query)
             timestamp, books = self.query_cache[query]
@@ -180,7 +186,7 @@ class Command(BaseCommand):
 
     @cmdtrans
     @check_auth_decorator
-    def getBooks(self, update: Update, context: CallbackContext):
+    def getBooks(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         query=update.message.text
         self.logger.info("Got message from user %s: %s" % (update.message.from_user.username, query))
 
@@ -189,7 +195,7 @@ class Command(BaseCommand):
         else:
             response = _("I'm searching for the book: %s") % (query)
 
-        context.bot.send_message(chat_id=update.message.chat_id, text=response)
+        send(context.bot.send_message, chat_id=update.message.chat_id, text=response)
         self.logger.info("Send message to user %s: %s" % (update.message.from_user.username,response))
 
         if len(query) < 3:
@@ -202,21 +208,21 @@ class Command(BaseCommand):
 
         if books_count == 0:
             response = _("No results were found for your query, please try again.")
-            context.bot.send_message(chat_id=update.message.chat_id, text=response)
+            send(context.bot.send_message, chat_id=update.message.chat_id, text=response)
             self.logger.info("Send message to user %s: %s" % (update.message.from_user.username,response))
             return
 
         response = _("Found %s books.\nI create list, after a few seconds, select the file to download:") % books_count
-        context.bot.send_message(chat_id=update.message.chat_id, text=response)
+        send(context.bot.send_message, chat_id=update.message.chat_id, text=response)
         self.logger.info("Send message to user %s: %s" % (update.message.from_user.username, response))
 
         response = self.bookPager(books, 1, query)
-        context.bot.send_message(chat_id=update.message.chat_id, text=response['message'], parse_mode='HTML', reply_markup=response['buttons'])
+        send(context.bot.send_message, chat_id=update.message.chat_id, text=response['message'], parse_mode='HTML', reply_markup=response['buttons'])
         return None
 
     @cmdtrans
     @check_auth_decorator
-    def getBooksPage(self, update: Update, context: CallbackContext):
+    def getBooksPage(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         callback_query = update.callback_query
         (query,page_num) = callback_query.data.split(query_delimiter, maxsplit=1)
         if (page_num == 'current'):
@@ -229,14 +235,14 @@ class Command(BaseCommand):
         books = self.bookFilter(query)
         response = self.bookPager(books, page_num, query)
         try:
-            context.bot.edit_message_text(chat_id=callback_query.message.chat_id, message_id=callback_query.message.message_id, text=response['message'], parse_mode='HTML', reply_markup=response['buttons'])
+            send(context.bot.edit_message_text, chat_id=callback_query.message.chat_id, message_id=callback_query.message.message_id, text=response['message'], parse_mode='HTML', reply_markup=response['buttons'])
         except BadRequest:
             pass
         return None
 
     @cmdtrans
     @check_auth_decorator
-    def downloadBooks(self, update: Update, context: CallbackContext):
+    def downloadBooks(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         book_id_set=re.findall(r'\d+$',update.message.text)
         if len(book_id_set)==1:
             try:
@@ -251,7 +257,7 @@ class Command(BaseCommand):
 
         if book==None:
             response = _("The book on the link you specified is not found, try to repeat the book search first.")
-            context.bot.sendMessage(chat_id=update.message.chat_id, text=response, parse_mode='HTML')
+            send(context.bot.send_message, chat_id=update.message.chat_id, text=response, parse_mode='HTML')
             self.logger.info("Not find download links: %s" % response)
             return
 
@@ -267,13 +273,13 @@ class Command(BaseCommand):
             buttons += [InlineKeyboardButton('MOBI', callback_data='/getfilemobi%s'%book_id)]
 
         markup = InlineKeyboardMarkup([buttons])
-        context.bot.sendMessage(chat_id=update.message.chat_id, text=response, parse_mode='HTML', reply_markup=markup)
+        send(context.bot.send_message, chat_id=update.message.chat_id, text=response, parse_mode='HTML', reply_markup=markup)
         self.logger.info("Send download buttons.")
         return None
 
     @cmdtrans
     @check_auth_decorator
-    def getBookFile(self, update: Update, context: CallbackContext):
+    def getBookFile(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         callback_query = update.callback_query
         query = callback_query.data
         book_id_set=re.findall(r'\d+$',query)
@@ -289,7 +295,7 @@ class Command(BaseCommand):
 
         if book==None:
             response = _("The book on the link you specified is not found, try to repeat the book search first.")
-            context.bot.sendMessage(chat_id=callback_query.message.chat_id, text=response, parse_mode='HTML')
+            send(context.bot.send_message, chat_id=callback_query.message.chat_id, text=response, parse_mode='HTML')
             self.logger.info("Not find download links: %s" % response)
             return
 
@@ -312,19 +318,19 @@ class Command(BaseCommand):
             filename = filename.replace('.fb2', '.mobi')
 
         if document:
-            context.bot.send_document(chat_id=callback_query.message.chat_id,document=document,filename=filename)
+            send(context.bot.send_document, chat_id=callback_query.message.chat_id,document=document,filename=filename)
             document.close()
             self.logger.info("Send file: %s" % filename)
         else:
             response = _("There was a technical error, please contact the Bot administrator.")
-            context.bot.sendMessage(chat_id=callback_query.message.chat_id, text=response, parse_mode='HTML')
+            send(context.bot.send_message, chat_id=callback_query.message.chat_id, text=response, parse_mode='HTML')
             self.logger.info("Book get error: %s" % response)
 
         return None
 
     @cmdtrans
     @check_auth_decorator
-    def botCallback(self, update: Update, context: CallbackContext):
+    def botCallback(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         query = update.callback_query
 
         if re.match(r'/getfile', query.data):
@@ -337,20 +343,15 @@ class Command(BaseCommand):
         quit_command = 'CTRL-BREAK' if sys.platform == 'win32' else 'CONTROL-C'
         self.stdout.write("Quit the sopds_telebot with %s.\n"%quit_command)
         try:
-            updater = Updater(token=config.SOPDS_TELEBOT_API_TOKEN)
-            start_command_handler = CommandHandler('start', self.startCommand)
-            get_book_handler = MessageHandler(Filters.text, self.getBooks)
-	    #fix deprecated RegexHandler See https://git.io/fxJuV for more info
-            download_handler = MessageHandler(Filters.regex('^/download\d+$'),self.downloadBooks)
+            application = ApplicationBuilder().token(config.SOPDS_TELEBOT_API_TOKEN).build()
 
-            updater.dispatcher.add_handler(start_command_handler)
-	    #change order of handlers, to handle download(regexp) before common text(book name)
-            updater.dispatcher.add_handler(download_handler)
-            updater.dispatcher.add_handler(get_book_handler)
-            updater.dispatcher.add_handler(CallbackQueryHandler(self.botCallback))
+            # order matters: /download<id> must be handled before the plain text (book name)
+            application.add_handler(CommandHandler('start', run_in_thread(self.startCommand)))
+            application.add_handler(MessageHandler(filters.Regex(r'^/download\d+$'), run_in_thread(self.downloadBooks)))
+            application.add_handler(MessageHandler(filters.TEXT, run_in_thread(self.getBooks)))
+            application.add_handler(CallbackQueryHandler(run_in_thread(self.botCallback)))
 
-            updater.start_polling(drop_pending_updates=True)
-            updater.idle()
+            application.run_polling(drop_pending_updates=True)
         except InvalidToken:
             self.stdout.write('Invalid telegram token.\nSet correct token for telegram API by command:\n python3 manage.py sopds_util setconf SOPDS_TELEBOT_API_TOKEN "<token>"')
             self.logger.error('Invalid telegram token.')
