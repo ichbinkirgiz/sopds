@@ -37,7 +37,7 @@ def get_annotation(mybook):
     fo = z.open(mybook.filename)
     book_data = create_bookfile(fo, mybook.filename)
     annotation = book_data.description if book_data.description else ''
-    annotation = annotation.strip(' \'\&\n-.#\\\`') if isinstance(annotation, str) else annotation.decode('utf8').strip(' \'\&\n-.#\\\`')
+    annotation = annotation.strip(' \'\\&\n-.#\\\\`') if isinstance(annotation, str) else annotation.decode('utf8').strip(' \'\\&\n-.#\\\\`')
     return annotation
 
 
