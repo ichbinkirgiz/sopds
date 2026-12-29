@@ -37,6 +37,7 @@ DEBUG = True
 ALLOWED_HOSTS = ['*']
 
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
+X_FRAME_OPTIONS = 'SAMEORIGIN'
 
 # Behind a reverse proxy with HTTPS, Django (>= 4.0) rejects logins (CSRF check) unless the
 # public address is listed here, e.g. CSRF_TRUSTED_ORIGINS="https://sopds.example.org"
