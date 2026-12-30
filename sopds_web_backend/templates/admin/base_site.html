@@ -1,4 +1,9 @@
 {% extends "admin/base.html" %}
+{% load static %}
+
+{% block extrastyle %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/admin_theme.css' %}">
+{% endblock %}
 
 {% block title %}{{ title }} | SOPDS site admin {% endblock %}
 
