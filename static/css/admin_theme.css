@@ -79,3 +79,8 @@ html :not(.inline-related) .collapse summary {
 html .module tr[class*="model-"] th a {
     font-weight: 700;
 }
+
+/* The theme toggle button is not needed (dark mode is switched off in base_site.html) */
+html .theme-toggle {
+    display: none;
+}
