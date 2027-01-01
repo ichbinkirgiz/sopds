@@ -177,13 +177,6 @@ msgid "Guest"
 msgstr "Гость"
 
 #: sopds_web_backend/templates/sopds_hello.html:9
-#, fuzzy
-#| msgid ""
-#| "Simple OPDS Catalog - is a free program for Linux and Windows, which "
-#| "allows for the rapid creation of electronic OPDS-catalog books. OPDS "
-#| "(Open Publication Distribution System) directory allows you to access "
-#| "your library through the Internet with many devices for reading "
-#| "electronic books, tablets, smartphones, etc."
 msgid ""
 "Simple OPDS Catalog - is a free program for Linux and Windows, which allows "
 "for the rapid creation of electronic OPDS-catalog books. OPDS (Open "
