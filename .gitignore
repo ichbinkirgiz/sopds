@@ -7,3 +7,5 @@ db.sqlite3-journal
 .idea/*
 venv
 
+
+staticfiles/

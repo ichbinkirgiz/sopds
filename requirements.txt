@@ -1,8 +1,8 @@
-Django>=1.10,<2.2; python_version >= '3.4'
-Pillow>=2.9.0
-apscheduler>=3.3.0
-#django-constance[database]>=2.1
-django-picklefield
+Django>=5.2,<6.0
+Pillow>=12.0
+apscheduler>=3.11,<4
+django-constance>=4.3,<5
+django-picklefield>=3.2
 lxml
-python-telegram-bot==13.5
-tzlocal==2.1
+python-telegram-bot>=22,<23
+psycopg2-binary>=2.9

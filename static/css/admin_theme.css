@@ -1,0 +1,86 @@
+/*
+ * SOPDS admin theme: the orange look of the old admin, built on the
+ * colour variables of the Django >= 5 admin (replaces the old copies of
+ * Django 2.x admin CSS that no longer fit the current admin templates).
+ */
+@font-face {
+    font-family: 'Roboto';
+    src: url('../admin/fonts/Roboto-Light-webfont.woff');
+    font-weight: 300;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'Roboto';
+    src: url('../admin/fonts/Roboto-Regular-webfont.woff');
+    font-weight: 400;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'Roboto';
+    src: url('../admin/fonts/Roboto-Bold-webfont.woff');
+    font-weight: 700;
+    font-style: normal;
+}
+
+/* Light theme (also without JavaScript). In dark mode Django's own dark colours apply. */
+html[data-theme="light"],
+:root:not([data-theme]) {
+    --primary: #f15a23;
+    --secondary: #a53005;
+    --breadcrumbs-fg: #f15a23;
+    --breadcrumbs-link-fg: #a53005;
+    --breadcrumbs-bg: #fff;
+    --link-fg: #a8380f;
+    --link-hover-color: #840900;
+    --link-selected-fg: #a53005;
+    --button-hover-bg: #ff6831;
+    --default-button-bg: #840900;
+    --default-button-hover-bg: #a53005;
+    --font-family-primary: "Roboto", "Lucida Grande", "DejaVu Sans", "Bitstream Vera Sans", Verdana, Arial, sans-serif;
+}
+
+/* Theme setting "auto" while the system is in light mode */
+@media (prefers-color-scheme: light) {
+    html[data-theme="auto"] {
+        --primary: #f15a23;
+        --secondary: #a53005;
+        --breadcrumbs-fg: #f15a23;
+        --breadcrumbs-link-fg: #a53005;
+        --breadcrumbs-bg: #fff;
+        --link-fg: #a8380f;
+        --link-hover-color: #840900;
+        --link-selected-fg: #a53005;
+        --button-hover-bg: #ff6831;
+        --default-button-bg: #840900;
+        --default-button-hover-bg: #a53005;
+        --font-family-primary: "Roboto", "Lucida Grande", "DejaVu Sans", "Bitstream Vera Sans", Verdana, Arial, sans-serif;
+    }
+}
+
+html h1 {
+    color: #f15a23;
+}
+
+/*
+ * Module headings in bright orange, model names in bold (as in the old admin).
+ * The leading "html" raises the specificity, because forms.css / changelists.css
+ * are loaded after this file.
+ */
+html .module h2,
+html .module caption,
+html .inline-group h2,
+html fieldset .fieldset-heading,
+html fieldset .inline-heading,
+html :not(.inline-related) .collapse summary {
+    background: #f15a23;
+    border-color: #f15a23;
+}
+
+html .module tr[class*="model-"] th a {
+    font-weight: 700;
+}
+
+/* The theme toggle button is not needed (dark mode is switched off in base_site.html) */
+html .theme-toggle {
+    display: none;
+}

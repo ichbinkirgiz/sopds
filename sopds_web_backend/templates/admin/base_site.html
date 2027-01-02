@@ -1,4 +1,14 @@
 {% extends "admin/base.html" %}
+{% load static %}
+
+{# no dark mode and no theme toggle, no navigation sidebar: the admin looks like the old one #}
+{% block dark-mode-vars %}{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+
+{% block extrastyle %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/admin_theme.css' %}">
+<link rel="shortcut icon" type="image/icon" href="{% static 'images/favicon.ico' %}">
+{% endblock %}
 
 {% block title %}{{ title }} | SOPDS site admin {% endblock %}
 
